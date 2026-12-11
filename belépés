@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Beléptetés – Kék Ló</title>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #1a3d5c; color: white; min-height: 100vh; padding: 20px; }
+    .wrap { max-width: 460px; margin: 0 auto; }
+    h1 { font-size: 1.3rem; margin-bottom: 16px; }
+    input, select, button { width: 100%; padding: 13px; margin-bottom: 12px; border-radius: 10px; border: none; font: inherit; font-size: 1rem; }
+    button { background: #7ec8e3; color: #1a3d5c; font-weight: 600; cursor: pointer; }
+    #reader { width: 100%; border-radius: 12px; overflow: hidden; background: #000; }
+    #msg { margin: 8px 0; min-height: 1.3em; color: #ffb4ab; }
+    #result { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 10; }
+    #result.show { display: flex; }
+    #result .big { font-size: 6rem; line-height: 1; }
+    #result .name { font-size: 1.8rem; font-weight: 600; margin: 16px 0 8px; }
+    #result .sub { font-size: 1.1rem; opacity: 0.95; }
+    .green { background: #1e8e3e; } .red { background: #c5221f; } .orange { background: #e37400; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐴 Kék Ló – Beléptetés</h1>
+
+  <div id="setup">
+    <input id="key" type="password" placeholder="Admin kulcs" autocomplete="off">
+    <button id="load">Események betöltése</button>
+    <div id="msg"></div>
+    <select id="ev" hidden></select>
+    <button id="start" hidden>Szkennelés indítása</button>
+  </div>
+
+  <div id="scan" hidden>
+    <p id="cur" style="margin-bottom:12px"></p>
+    <div id="reader"></div>
+    <button id="stop" style="margin-top:12px">Vissza</button>
+  </div>
+</div>
+
+<div id="result"><div class="big" id="r-ico"></div><div class="name" id="r-name"></div><div class="sub" id="r-sub"></div></div>
+
+<script>
+  const API = 'IDE_JÖN_AZ_APPS_SCRIPT_WEBALKALMAZÁS_URL';
+  const $ = s => document.querySelector(s);
+  let adminKey = '', scanner = null, busy = false;
+
+  async function api(body) {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    return r.json();
+  }
+
+  $('#load').onclick = async () => {
+    adminKey = $('#key').value.trim();
+    $('#msg').textContent = '';
+    try {
+      const r = await api({ action: 'adminEvents', adminKey });
+      if (!r.ok) { $('#msg').textContent = 'Hibás admin kulcs.'; return; }
+      const sel = $('#ev');
+      sel.innerHTML = r.events
+        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+        .map(e => '<option value="' + e.id.replace(/"/g, '') + '">' + e.date + ' ' + e.time + ' – ' + e.title.replace(/</g, '&lt;') + '</option>').join('');
+      sel.hidden = false; $('#start').hidden = false;
+    } catch (e) { $('#msg').textContent = 'Hiba történt, próbáld újra.'; }
+  };
+
+  $('#start').onclick = async () => {
+    $('#setup').hidden = true; $('#scan').hidden = false;
+    $('#cur').textContent = $('#ev').selectedOptions[0].textContent;
+    scanner = new Html5Qrcode('reader');
+    try {
+      await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 240 }, onScan);
+    } catch (e) {
+      $('#cur').textContent = 'A kamera nem indítható. Engedélyezd a hozzáférést (HTTPS szükséges).';
+    }
+  };
+
+  $('#stop').onclick = async () => {
+    try { await scanner.stop(); } catch (e) {}
+    $('#scan').hidden = true; $('#setup').hidden = false;
+  };
+
+  async function onScan(text) {
+    if (busy) return;
+    busy = true;
+    let r;
+    try {
+      r = await api({ action: 'checkin', adminKey, eventId: $('#ev').value, code: text.trim() });
+    } catch (e) { r = { ok: false }; }
+
+    let cls = 'red', ico = '✕', name = r.name || 'Ismeretlen kód', sub = 'Nem regisztrált erre az eseményre';
+    if (r.ok && r.registered && r.already) { cls = 'orange'; ico = '!'; sub = 'Már belépett – ellenőrizd'; }
+    else if (r.ok && r.registered) { cls = 'green'; ico = '✓'; sub = 'Regisztrált – kérj igazolványt'; }
+    else if (!r.ok) { name = 'Hiba'; sub = 'Nem sikerült az ellenőrzés'; }
+
+    const el = $('#result');
+    el.className = 'show ' + cls;
+    $('#r-ico').textContent = ico; $('#r-name').textContent = name; $('#r-sub').textContent = sub;
+    if (navigator.vibrate) navigator.vibrate(cls === 'green' ? 80 : [120, 60, 120]);
+    setTimeout(() => { el.className = ''; busy = false; }, 2500);
+  }
+</script>
+</body>
+</html>
