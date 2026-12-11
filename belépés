@@ -51,7 +51,7 @@
 
 <script>
   // Írd be ide ugyanazt a /exec URL-t, mint az index.html-ben!
-  const API = 'https://script.google.com/macros/s/AKfycbwjo874uV22oyVrILB8Gl3gW4kmBE_uUKNMzFU8eT8/exec';
+  const API = 'https://script.google.com/macros/s/AKfycbycPiWxghpoeQ4NwxspZpAoHrLLK6S-goopgAWq81oS0VvJmPl3FeyWK8kmbOWxFjot/exec';
   const $ = s => document.querySelector(s);
   let adminKey = '', scanner = null, busy = false;
 
